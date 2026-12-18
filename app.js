@@ -226,19 +226,25 @@
     };
     fr.readAsDataURL(mp3Blob);
   }
+  // Envío con fetch "simple" (sin cabeceras ni eventos de subida) para que el navegador
+  // no haga una petición previa OPTIONS, que Apps Script no admite.
   function post(obj, onProg, onFin) {
     obj.usuario = USUARIO;
-    var x = new XMLHttpRequest();
-    x.open('POST', CFG.URL_SERVIDOR);
-    x.setRequestHeader('Content-Type', 'text/plain;charset=utf-8');
-    if (onProg) x.upload.onprogress = function (e) { if (e.lengthComputable) onProg(e.loaded / e.total); };
-    x.onload = function () {
-      var r; try { r = JSON.parse(x.responseText); } catch (e) { r = { ok: false, error: 'Respuesta no válida del servidor' }; }
-      onFin(r);
-    };
-    x.onerror = function () { onFin({ ok: false, error: 'No hay conexión a internet' }); };
-    x.send(JSON.stringify(obj));
+    var cuerpo = JSON.stringify(obj), p = 0.05, t = null;
+    if (onProg) {
+      var paso = 1.5 / Math.max(3, cuerpo.length / 150000); // barra estimada según tamaño
+      t = setInterval(function () { p = Math.min(0.95, p + paso * (1 - p) * 0.3); onProg(p); }, 400);
+    }
+    fetch(CFG.URL_SERVIDOR, { method: 'POST', body: cuerpo, redirect: 'follow' })
+      .then(function (r) { return r.text(); })
+      .then(function (txt) {
+        if (t) clearInterval(t);
+        var r; try { r = JSON.parse(txt); } catch (e) { r = { ok: false, error: 'Respuesta no válida del servidor' }; }
+        onFin(r);
+      })
+      .catch(function () { if (t) clearInterval(t); onFin({ ok: false, error: 'No hay conexión a internet' }); });
   }
+
 
   // Seguir la misma historia: mismos datos, nueva grabación enlazada
   $('seguir').addEventListener('click', function () {
