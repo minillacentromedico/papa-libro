@@ -310,11 +310,25 @@
   });
 
   function fallo(msg) {
+    var esClave = msg === 'Clave incorrecta';
+    $('pedir-clave').hidden = !esClave;
+    if (esClave) {
+      $('err-enviar').textContent = 'La clave de este móvil no es correcta. Escríbela abajo y pulsa “Intentar otra vez”. La grabación no se ha perdido.';
+      $('reintentar').hidden = false;
+      return;
+    }
     $('err-enviar').textContent = 'No se ha podido guardar: ' + (msg || 'error desconocido') + '. La grabación sigue en el teléfono; puedes intentarlo otra vez.';
     $('reintentar').hidden = false;
   }
   $('enviar').addEventListener('click', enviar);
-  $('reintentar').addEventListener('click', enviar);
+  $('reintentar').addEventListener('click', function () {
+    if (!$('pedir-clave').hidden) {
+      var k = $('clave-manual').value.trim();
+      if (!k) { $('clave-manual').focus(); return; }
+      CLAVE = k; localStorage.setItem('papalibro_k', k);
+    }
+    enviar();
+  });
   $('otro').addEventListener('click', function () {
     ['edad', 'anio', 'lugar', 'etapa', 'personas', 'titulo'].forEach(function (id) { $(id).value = ''; });
     marcarDecada(null);

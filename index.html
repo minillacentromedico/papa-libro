@@ -183,6 +183,10 @@
     <div class="barra"><div id="progreso"></div></div>
     <p class="nota">No cierres esta pantalla. Tarda menos de un minuto.</p>
     <p class="error" id="err-enviar"></p>
+    <div id="pedir-clave" hidden>
+      <p class="nota">Escribe la clave que te ha dado tu hijo:</p>
+      <input id="clave-manual" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
+    </div>
     <button class="grande" id="reintentar" hidden>Intentar otra vez</button>
   </section>
 
@@ -201,8 +205,8 @@
   </section>
 </main>
 
-<script src="config.js?v=4"></script>
+<script src="config.js?v=5"></script>
 <script src="lib/lame.min.js"></script>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
