@@ -17,6 +17,8 @@ function usar_(u) {
   u = String(u || '').replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9 _-]/g, '').trim().slice(0, 30);
   USUARIO_ = u || 'Papa';
 }
+/** Compara claves sin espacios ni puntos al final (WhatsApp suele cortar el punto del enlace). */
+function normClave_(k) { return String(k || '').trim().replace(/[.\s]+$/, ''); }
 function clave_(k) { return k + '_' + USUARIO_; }
 
 function props_() { return PropertiesService.getScriptProperties(); }
@@ -35,7 +37,7 @@ function doPost(e) {
   try {
     var d = JSON.parse(e.postData.contents);
     var clave = props_().getProperty('CLAVE');
-    if (clave && d.clave !== clave) return json_({ ok: false, error: 'Clave incorrecta' });
+    if (clave && normClave_(d.clave) !== normClave_(clave)) return json_({ ok: false, error: 'Clave incorrecta' });
     usar_(d.usuario);
     if (d.tipo === 'foto') return json_(guardarFoto_(d));
     if (d.tipo === 'lista') return json_(listar_());
