@@ -30,7 +30,7 @@
       ir(b.getAttribute('data-sig'));
     });
   });
-  ['edad', 'anio', 'lugar', 'personas', 'titulo'].forEach(function (id) {
+  ['anio', 'lugar', 'titulo'].forEach(function (id) {
     $(id).addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { var b = document.querySelector('#p-' + id + ' .grande'); if (b) b.click(); }
     });
@@ -53,7 +53,7 @@
     b.addEventListener('click', function () {
       $('etapa').value = b.getAttribute('data-etapa');
       document.querySelectorAll('#etapas button').forEach(function (x) { x.classList.toggle('sel', x === b); });
-      setTimeout(function () { ir('p-personas'); }, 200);
+      setTimeout(function () { ir('p-titulo'); }, 200);
     });
   });
 
@@ -61,18 +61,17 @@
 
   function datos() {
     return {
-      edad: $('edad').value.trim(), anio: $('anio').value.trim(), lugar: $('lugar').value.trim(),
-      etapa: $('etapa').value, personas: $('personas').value.trim(), titulo: $('titulo').value.trim()
+      edad: '', anio: $('anio').value.trim(), lugar: $('lugar').value.trim(),
+      etapa: $('etapa').value, personas: '', titulo: $('titulo').value.trim()
     };
   }
   function pintarResumen(el) {
     var d = datos();
     el.textContent = '';
-    var filas = [['Título', d.titulo], ['Edad', d.edad + ' años']];
+    var filas = [['Título', d.titulo]];
     if (d.anio) filas.push(['Año', d.anio]);
     filas.push(['Lugar', d.lugar]);
     if (d.etapa) filas.push(['Tema', d.etapa]);
-    if (d.personas) filas.push(['Personas', d.personas]);
     filas.forEach(function (p) {
       var linea = document.createElement('div');
       var b = document.createElement('b'); b.textContent = p[0] + ': ';
@@ -91,8 +90,7 @@
       b.classList.add('oyendo');
       r.onresult = function (e) {
         var t = e.results[0][0].transcript.trim();
-        if (campo.id === 'edad') { var m = t.match(/\d+/); t = m ? m[0] : t; }
-        else if (campo.id === 'anio') { var m2 = t.match(/\d{4}/); t = m2 ? m2[0] : t; }
+        if (campo.id === 'anio') { var m2 = t.match(/\d{4}/); t = m2 ? m2[0] : t; }
         else t = t.charAt(0).toUpperCase() + t.slice(1);
         campo.value = t;
       };
@@ -330,11 +328,11 @@
     enviar();
   });
   $('otro').addEventListener('click', function () {
-    ['edad', 'anio', 'lugar', 'etapa', 'personas', 'titulo'].forEach(function (id) { $(id).value = ''; });
+    ['anio', 'lugar', 'etapa', 'titulo'].forEach(function (id) { $(id).value = ''; });
     marcarDecada(null);
     document.querySelectorAll('#etapas button').forEach(function (x) { x.classList.remove('sel'); });
     $('continua').checked = false; continuaDe = null; ultimo = null;
-    reiniciarGrabador(); ir('p-edad');
+    reiniciarGrabador(); ir('p-anio');
   });
 
   if (USUARIO !== 'Papa') document.querySelector('header').textContent = 'Mi libro de recuerdos · ' + USUARIO;

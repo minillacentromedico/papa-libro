@@ -12,6 +12,7 @@
 <style>
   :root { --tinta:#1f2a30; --fondo:#f6f1e7; --acento:#b5482b; --verde:#2f6b4f; --gris:#6b6b6b; }
   * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
   html,body { margin:0; height:100%; }
   body { font-family: Georgia, "Times New Roman", serif; background:var(--fondo); color:var(--tinta);
          font-size:22px; line-height:1.4; -webkit-text-size-adjust:100%; }
@@ -66,28 +67,16 @@
 <main>
   <header>Mi libro de recuerdos</header>
 
-  <!-- 1. Edad -->
-  <section class="paso activo" id="p-edad">
-    <h1>¿Qué edad tenías?</h1>
-    <div class="fila">
-      <input id="edad" type="text" inputmode="numeric" maxlength="20" placeholder="Años" autocomplete="off">
-      <button class="dictar" data-para="edad" aria-label="Dictar">🎤</button>
-    </div>
-    <p class="nota">Si no lo recuerdas exacto, pon una edad aproximada.</p>
-    <button class="grande" data-sig="p-anio" data-req="edad">Siguiente</button>
-    <button class="volver" id="ir-fotos">📷 Añadir fotos a un recuerdo ya grabado</button>
-  </section>
-
   <!-- Fotos más tarde -->
   <section class="paso" id="p-fotos">
     <h1>¿A qué recuerdo quieres añadir fotos?</h1>
     <div id="lista-recuerdos" class="lista"><p class="nota">Cargando…</p></div>
     <p class="nota" id="foto-estado2"></p>
-    <button class="volver" data-sig="p-edad">← Volver</button>
+    <button class="volver" data-sig="p-anio">← Volver</button>
   </section>
 
   <!-- 2. Año o década -->
-  <section class="paso" id="p-anio">
+  <section class="paso activo" id="p-anio">
     <h1>¿En qué año fue, más o menos?</h1>
     <div class="fila">
       <input id="anio" type="text" inputmode="numeric" maxlength="30" placeholder="Ej.: 1965" autocomplete="off">
@@ -97,7 +86,7 @@
     <div class="opciones" id="decadas"></div>
     <button class="grande" data-sig="p-lugar">Siguiente</button>
     <button class="grande sec" data-sig="p-lugar" data-vaciar="anio">No lo sé, saltar</button>
-    <button class="volver" data-sig="p-edad">← Volver</button>
+    <button class="volver" id="ir-fotos">📷 Añadir fotos a un recuerdo ya grabado</button>
   </section>
 
   <!-- 3. Lugar -->
@@ -122,23 +111,11 @@
       <button data-etapa="Viajes">Viajes</button>
       <button data-etapa="Mili">Mili</button>
       <button data-etapa="Amigos">Amigos</button>
+      <button data-etapa="La radio">La radio</button>
       <button data-etapa="Otros">Otros</button>
     </div>
     <input id="etapa" type="hidden">
     <button class="volver" data-sig="p-lugar">← Volver</button>
-  </section>
-
-  <!-- 5. Personas -->
-  <section class="paso" id="p-personas">
-    <h1>¿Quién aparece en este recuerdo?</h1>
-    <div class="fila">
-      <input id="personas" type="text" placeholder="Ej.: mi madre, el tío Paco" autocomplete="off" autocapitalize="sentences">
-      <button class="dictar" data-para="personas" aria-label="Dictar">🎤</button>
-    </div>
-    <p class="nota">Nombres separados por comas. Si no aparece nadie, sáltalo.</p>
-    <button class="grande" data-sig="p-titulo">Siguiente</button>
-    <button class="grande sec" data-sig="p-titulo" data-vaciar="personas">Saltar</button>
-    <button class="volver" data-sig="p-etapa">← Volver</button>
   </section>
 
   <!-- 6. Título -->
@@ -149,7 +126,7 @@
       <button class="dictar" data-para="titulo" aria-label="Dictar">🎤</button>
     </div>
     <button class="grande" data-sig="p-grabar" data-req="titulo">Siguiente</button>
-    <button class="volver" data-sig="p-personas">← Volver</button>
+    <button class="volver" data-sig="p-etapa">← Volver</button>
   </section>
 
   <!-- 7. Grabar -->
@@ -205,8 +182,8 @@
   </section>
 </main>
 
-<script src="config.js?v=5"></script>
+<script src="config.js?v=6"></script>
 <script src="lib/lame.min.js"></script>
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
