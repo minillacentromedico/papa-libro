@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2f3e46">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mi libro">
+<title>Mi libro de recuerdos</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.svg">
+<style>
+  :root { --tinta:#1f2a30; --fondo:#f6f1e7; --acento:#b5482b; --verde:#2f6b4f; --gris:#6b6b6b; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; }
+  body { font-family: Georgia, "Times New Roman", serif; background:var(--fondo); color:var(--tinta);
+         font-size:22px; line-height:1.4; -webkit-text-size-adjust:100%; }
+  main { max-width:560px; margin:0 auto; padding:24px 20px 40px; min-height:100%; display:flex; flex-direction:column; }
+  header { font-size:16px; color:var(--gris); letter-spacing:.05em; text-transform:uppercase; margin-bottom:12px; }
+  h1 { font-size:32px; line-height:1.2; margin:8px 0 20px; font-weight:normal; }
+  .paso { display:none; flex:1; flex-direction:column; }
+  .paso.activo { display:flex; }
+  input { font:inherit; font-size:28px; width:100%; padding:16px; border:2px solid #c9bfae; border-radius:14px; background:#fff; color:var(--tinta); }
+  input:focus { outline:none; border-color:var(--tinta); }
+  .fila { display:flex; gap:10px; align-items:stretch; }
+  .fila input { flex:1; }
+  button, .grande { font:inherit; border:0; border-radius:16px; cursor:pointer; }
+  .grande { width:100%; padding:22px; font-size:26px; background:var(--tinta); color:#fff; margin-top:20px; }
+  .grande:disabled { opacity:.35; }
+  .sec { background:transparent; color:var(--tinta); border:2px solid var(--tinta); }
+  .dictar { width:72px; font-size:30px; background:#fff; border:2px solid #c9bfae; }
+  .dictar.oyendo { background:var(--acento); color:#fff; border-color:var(--acento); }
+  .volver { background:none; color:var(--gris); font-size:18px; padding:14px 0; margin-top:auto; text-align:left; }
+  .nota { font-size:18px; color:var(--gris); margin-top:12px; }
+  .resumen { background:#fff; border-radius:14px; padding:16px 18px; font-size:20px; margin-bottom:8px; }
+  .resumen b { font-weight:normal; color:var(--gris); }
+  .mic { width:210px; height:210px; border-radius:50%; margin:24px auto 8px; display:flex; align-items:center; justify-content:center;
+         background:var(--acento); color:#fff; font-size:26px; text-align:center; box-shadow:0 8px 24px rgba(181,72,43,.35); }
+  .mic.grabando { animation:latido 1.4s ease-in-out infinite; }
+  .mic.pausa { background:var(--gris); animation:none; box-shadow:none; }
+  @keyframes latido { 0%,100%{transform:scale(1)} 50%{transform:scale(1.05)} }
+  .tiempo { text-align:center; font-size:44px; font-variant-numeric:tabular-nums; margin:8px 0 0; }
+  .restante { text-align:center; font-size:18px; color:var(--gris); }
+  .botones2 { display:flex; gap:12px; }
+  .botones2 button { flex:1; padding:20px 10px; font-size:22px; margin-top:16px; }
+  .terminar { background:var(--verde); color:#fff; }
+  audio { width:100%; margin:16px 0; }
+  .ok { font-size:80px; text-align:center; margin:30px 0 0; color:var(--verde); }
+  .error { color:var(--acento); font-size:20px; margin-top:12px; }
+  .barra { height:10px; background:#e4dccd; border-radius:6px; overflow:hidden; margin:24px 0 8px; }
+  .barra div { height:100%; width:0; background:var(--verde); transition:width .3s; }
+  .opciones { display:flex; flex-wrap:wrap; gap:10px; margin-top:4px; }
+  .opciones button { font-size:20px; padding:12px 16px; background:#fff; border:2px solid #c9bfae; color:var(--tinta); }
+  .opciones button.sel { background:var(--tinta); color:#fff; border-color:var(--tinta); }
+  .opciones.grandes { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .opciones.grandes button { font-size:24px; padding:24px 8px; }
+  .casilla { display:flex; gap:12px; align-items:flex-start; font-size:20px; background:#fff; border-radius:14px; padding:16px; }
+  .casilla input { width:30px; height:30px; flex:none; margin:0; }
+  .boton-foto { display:block; text-align:center; }
+  .lista { display:flex; flex-direction:column; gap:10px; }
+  .lista button { text-align:left; font-size:20px; padding:16px; background:#fff; border:2px solid #c9bfae; color:var(--tinta); }
+  .lista button small { display:block; color:var(--gris); font-size:16px; }
+</style>
+</head>
+<body>
+<main>
+  <header>Mi libro de recuerdos</header>
+
+  <!-- 1. Edad -->
+  <section class="paso activo" id="p-edad">
+    <h1>¿Qué edad tenías?</h1>
+    <div class="fila">
+      <input id="edad" type="text" inputmode="numeric" maxlength="20" placeholder="Años" autocomplete="off">
+      <button class="dictar" data-para="edad" aria-label="Dictar">🎤</button>
+    </div>
+    <p class="nota">Si no lo recuerdas exacto, pon una edad aproximada.</p>
+    <button class="grande" data-sig="p-anio" data-req="edad">Siguiente</button>
+    <button class="volver" id="ir-fotos">📷 Añadir fotos a un recuerdo ya grabado</button>
+  </section>
+
+  <!-- Fotos más tarde -->
+  <section class="paso" id="p-fotos">
+    <h1>¿A qué recuerdo quieres añadir fotos?</h1>
+    <div id="lista-recuerdos" class="lista"><p class="nota">Cargando…</p></div>
+    <p class="nota" id="foto-estado2"></p>
+    <button class="volver" data-sig="p-edad">← Volver</button>
+  </section>
+
+  <!-- 2. Año o década -->
+  <section class="paso" id="p-anio">
+    <h1>¿En qué año fue, más o menos?</h1>
+    <div class="fila">
+      <input id="anio" type="text" inputmode="numeric" maxlength="30" placeholder="Ej.: 1965" autocomplete="off">
+      <button class="dictar" data-para="anio" aria-label="Dictar">🎤</button>
+    </div>
+    <p class="nota">O toca la década:</p>
+    <div class="opciones" id="decadas"></div>
+    <button class="grande" data-sig="p-lugar">Siguiente</button>
+    <button class="grande sec" data-sig="p-lugar" data-vaciar="anio">No lo sé, saltar</button>
+    <button class="volver" data-sig="p-edad">← Volver</button>
+  </section>
+
+  <!-- 3. Lugar -->
+  <section class="paso" id="p-lugar">
+    <h1>¿Dónde estabas?</h1>
+    <div class="fila">
+      <input id="lugar" type="text" placeholder="Pueblo, ciudad, casa…" autocomplete="off" autocapitalize="sentences">
+      <button class="dictar" data-para="lugar" aria-label="Dictar">🎤</button>
+    </div>
+    <button class="grande" data-sig="p-etapa" data-req="lugar">Siguiente</button>
+    <button class="volver" data-sig="p-anio">← Volver</button>
+  </section>
+
+  <!-- 4. Etapa / tema -->
+  <section class="paso" id="p-etapa">
+    <h1>¿De qué trata este recuerdo?</h1>
+    <div class="opciones grandes" id="etapas">
+      <button data-etapa="Infancia">Infancia</button>
+      <button data-etapa="Juventud">Juventud</button>
+      <button data-etapa="Trabajo">Trabajo</button>
+      <button data-etapa="Familia">Familia</button>
+      <button data-etapa="Viajes">Viajes</button>
+      <button data-etapa="Mili">Mili</button>
+      <button data-etapa="Amigos">Amigos</button>
+      <button data-etapa="Otros">Otros</button>
+    </div>
+    <input id="etapa" type="hidden">
+    <button class="volver" data-sig="p-lugar">← Volver</button>
+  </section>
+
+  <!-- 5. Personas -->
+  <section class="paso" id="p-personas">
+    <h1>¿Quién aparece en este recuerdo?</h1>
+    <div class="fila">
+      <input id="personas" type="text" placeholder="Ej.: mi madre, el tío Paco" autocomplete="off" autocapitalize="sentences">
+      <button class="dictar" data-para="personas" aria-label="Dictar">🎤</button>
+    </div>
+    <p class="nota">Nombres separados por comas. Si no aparece nadie, sáltalo.</p>
+    <button class="grande" data-sig="p-titulo">Siguiente</button>
+    <button class="grande sec" data-sig="p-titulo" data-vaciar="personas">Saltar</button>
+    <button class="volver" data-sig="p-etapa">← Volver</button>
+  </section>
+
+  <!-- 6. Título -->
+  <section class="paso" id="p-titulo">
+    <h1>Ponle un título a este recuerdo</h1>
+    <div class="fila">
+      <input id="titulo" type="text" placeholder="Por ejemplo: La primera bicicleta" autocomplete="off" autocapitalize="sentences">
+      <button class="dictar" data-para="titulo" aria-label="Dictar">🎤</button>
+    </div>
+    <button class="grande" data-sig="p-grabar" data-req="titulo">Siguiente</button>
+    <button class="volver" data-sig="p-personas">← Volver</button>
+  </section>
+
+  <!-- 7. Grabar -->
+  <section class="paso" id="p-grabar">
+    <div class="resumen" id="resumen"></div>
+    <button class="mic" id="mic">Pulsa<br>para empezar<br>a contar</button>
+    <div class="tiempo" id="tiempo">00:00</div>
+    <div class="restante" id="restante">Tienes hasta 15 minutos</div>
+    <div class="botones2" id="controles" hidden>
+      <button class="sec" id="pausa">Pausa</button>
+      <button class="terminar" id="terminar">He terminado</button>
+    </div>
+    <p class="nota" id="aviso-grabar">Habla con calma, como si se lo contaras a tu nieto. No bloquees la pantalla mientras grabas.</p>
+    <p class="error" id="err-grabar"></p>
+    <button class="volver" id="volver-grabar" data-sig="p-titulo">← Volver</button>
+  </section>
+
+  <!-- 8. Revisar -->
+  <section class="paso" id="p-revisar">
+    <h1>¿Lo guardamos?</h1>
+    <div class="resumen" id="resumen2"></div>
+    <audio id="reproductor" controls></audio>
+    <label class="casilla"><input type="checkbox" id="continua"> Esta historia no ha terminado: continúa en otro recuerdo</label>
+    <button class="grande" id="enviar">Guardar en el libro</button>
+    <button class="grande sec" id="repetir">Borrar y grabar de nuevo</button>
+  </section>
+
+  <!-- 9. Enviando -->
+  <section class="paso" id="p-enviando">
+    <h1 id="enviando-titulo">Guardando tu recuerdo…</h1>
+    <div class="barra"><div id="progreso"></div></div>
+    <p class="nota">No cierres esta pantalla. Tarda menos de un minuto.</p>
+    <p class="error" id="err-enviar"></p>
+    <button class="grande" id="reintentar" hidden>Intentar otra vez</button>
+  </section>
+
+  <!-- 10. Hecho -->
+  <section class="paso" id="p-hecho">
+    <div class="ok">✓</div>
+    <h1 style="text-align:center">Recuerdo guardado</h1>
+    <p class="nota" style="text-align:center" id="hecho-nombre"></p>
+    <p class="nota" style="text-align:center">La transcripción en Word aparecerá en unos minutos.</p>
+    <p class="nota" style="text-align:center;margin-top:24px">Si quieres, puedes añadir ahora (o más tarde desde la pantalla de inicio):</p>
+    <button class="grande sec" id="seguir">🎤 Algo más a esta historia</button>
+    <label class="grande sec boton-foto" for="foto">📷 Fotos de este recuerdo</label>
+    <input type="file" id="foto" accept="image/*" multiple hidden>
+    <p class="nota" style="text-align:center" id="foto-estado"></p>
+    <button class="grande" id="otro">Contar otro recuerdo</button>
+  </section>
+</main>
+
+<script src="config.js"></script>
+<script src="lib/lame.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

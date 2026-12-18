@@ -1,0 +1,281 @@
+/**
+ * Papa Libro — backend en Google Apps Script.
+ * Se despliega desde la cuenta de Google donde deben quedar los archivos (janokp@gmail.com).
+ *
+ * Propiedades del script (Configuración del proyecto > Propiedades del script):
+ *   GEMINI_API_KEY  (obligatoria para transcribir) clave de https://aistudio.google.com/apikey
+ *   GEMINI_MODEL    (opcional) por defecto "gemini-flash-latest"
+ *   CLAVE           (opcional) si existe, la app debe enviar esta clave (va en el enlace ?k=...)
+ *   FOLDER_ID       (opcional) carpeta de Drive destino; si no, se crea "Papa Libro"
+ */
+
+var NOMBRE_CARPETA = 'Papa Libro';
+var MAX_BYTES = 30 * 1024 * 1024;
+
+function props_() { return PropertiesService.getScriptProperties(); }
+
+function json_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doGet() {
+  return json_({ ok: true, app: 'papa-libro' });
+}
+
+function doPost(e) {
+  var lock = LockService.getScriptLock();
+  try {
+    var d = JSON.parse(e.postData.contents);
+    var clave = props_().getProperty('CLAVE');
+    if (clave && d.clave !== clave) return json_({ ok: false, error: 'Clave incorrecta' });
+    if (d.tipo === 'foto') return json_(guardarFoto_(d));
+    if (d.tipo === 'lista') return json_(listar_());
+
+    var titulo = limpiar_(d.titulo, 120) || 'Sin título';
+    var lugar = limpiar_(d.lugar, 120);
+    var edad = limpiar_(String(d.edad || ''), 10);
+    var anio = limpiar_(d.anio, 40);
+    var etapa = limpiar_(d.etapa, 30);
+    var personas = limpiar_(d.personas, 300);
+    var continua = d.continua === true;
+    var continuaDe = Number(d.continuaDe) || null;
+    var duracion = Number(d.duracion) || 0;
+    if (!d.audio) return json_({ ok: false, error: 'No llegó el audio' });
+
+    var bytes = Utilities.base64Decode(d.audio);
+    if (bytes.length > MAX_BYTES) return json_({ ok: false, error: 'Audio demasiado grande' });
+
+    lock.waitLock(20000);
+    var n = Number(props_().getProperty('CONTADOR') || '0') + 1;
+    props_().setProperty('CONTADOR', String(n));
+    lock.releaseLock();
+
+    var base = ('00' + n).slice(-3) + ' - ' + titulo.replace(/[\\\/:*?"<>|]/g, '');
+    var carpeta = carpeta_();
+    var mp3 = carpeta.createFile(Utilities.newBlob(bytes, 'audio/mpeg', base + '.mp3'));
+
+    var meta = {
+      numero: n, audioId: mp3.getId(), base: base, titulo: titulo, lugar: lugar, edad: edad,
+      anio: anio, etapa: etapa, personas: personas, continua: continua, continuaDe: continuaDe,
+      duracion: duracion, fecha: new Date().toISOString(), intentos: 0
+    };
+    anotarIndice_(meta, mp3.getUrl());
+    props_().setProperty('pend_' + mp3.getId(), JSON.stringify(meta));
+    programar_(20);
+
+    return json_({ ok: true, numero: n, nombre: base });
+  } catch (err) {
+    return json_({ ok: false, error: String(err && err.message || err) });
+  }
+}
+
+function guardarFoto_(d) {
+  if (!d.imagen || !d.nombre) return { ok: false, error: 'Falta la foto' };
+  var bytes = Utilities.base64Decode(d.imagen);
+  if (bytes.length > 10 * 1024 * 1024) return { ok: false, error: 'Foto demasiado grande' };
+  var nombre = String(d.nombre).replace(/[\\\/:*?"<>|]/g, '').slice(0, 140);
+  var carpeta = carpeta_();
+  var k = 1;
+  while (carpeta.getFilesByName(nombre + ' - foto ' + k + '.jpg').hasNext()) k++;
+  var f = carpeta.createFile(Utilities.newBlob(bytes, 'image/jpeg', nombre + ' - foto ' + k + '.jpg'));
+  var fila = filaIndice_(Number(d.numero));
+  if (fila) {
+    var c = indice_().getRange(fila, 15);
+    c.setValue((c.getValue() ? c.getValue() + '\n' : '') + f.getUrl());
+  }
+  return { ok: true, foto: k };
+}
+
+/** Hoja de cálculo "Índice del libro" con una fila por recuerdo, para ordenar el libro. */
+var CABECERA = ['Nº', 'Título', 'Edad', 'Año / década', 'Lugar', 'Tema', 'Personas', 'Continúa en otro', 'Continuación del nº',
+  'Fecha de grabación', 'Duración (min)', 'Audio', 'Word', 'Estado', 'Fotos'];
+
+function indice_() {
+  var id = props_().getProperty('INDICE_ID');
+  if (id) { try { return SpreadsheetApp.openById(id).getSheets()[0]; } catch (e) {} }
+  var ss = SpreadsheetApp.create('Índice del libro');
+  DriveApp.getFileById(ss.getId()).moveTo(carpeta_());
+  var h = ss.getSheets()[0];
+  h.appendRow(CABECERA);
+  h.setFrozenRows(1);
+  h.getRange(1, 1, 1, CABECERA.length).setFontWeight('bold');
+  props_().setProperty('INDICE_ID', ss.getId());
+  return h;
+}
+
+function anotarIndice_(m, urlAudio) {
+  indice_().appendRow([m.numero, m.titulo, m.edad, m.anio, m.lugar, m.etapa, m.personas,
+    m.continua ? 'Sí' : '', m.continuaDe || '', new Date(m.fecha), Math.round(m.duracion / 6) / 10,
+    urlAudio, '', 'Transcribiendo…', '']);
+}
+
+function filaIndice_(numero) {
+  var h = indice_(), n = h.getLastRow();
+  if (n < 2 || !numero) return null;
+  var col = h.getRange(2, 1, n - 1, 1).getValues();
+  for (var i = 0; i < col.length; i++) if (Number(col[i][0]) === numero) return i + 2;
+  return null;
+}
+
+function marcarIndice_(numero, urlWord, estado) {
+  var fila = filaIndice_(numero);
+  if (!fila) return;
+  var h = indice_();
+  if (urlWord) h.getRange(fila, 13).setValue(urlWord);
+  h.getRange(fila, 14).setValue(estado);
+}
+
+/** Últimos recuerdos (para añadir fotos más tarde). */
+function listar_() {
+  var h = indice_(), n = h.getLastRow();
+  if (n < 2) return { ok: true, recuerdos: [] };
+  var filas = h.getRange(2, 1, n - 1, 5).getValues();
+  var out = filas.filter(function (f) { return f[0]; }).map(function (f) {
+    var num = Number(f[0]), tit = String(f[1]);
+    return { numero: num, titulo: tit, anio: String(f[3]), lugar: String(f[4]),
+      nombre: ('00' + num).slice(-3) + ' - ' + tit.replace(/[\\\/:*?"<>|]/g, '') };
+  }).reverse().slice(0, 60);
+  return { ok: true, recuerdos: out };
+}
+
+function limpiar_(s, max) {
+  return String(s || '').replace(/\s+/g, ' ').trim().slice(0, max);
+}
+
+function carpeta_() {
+  var id = props_().getProperty('FOLDER_ID');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) {} }
+  var it = DriveApp.getFoldersByName(NOMBRE_CARPETA);
+  var f = it.hasNext() ? it.next() : DriveApp.createFolder(NOMBRE_CARPETA);
+  props_().setProperty('FOLDER_ID', f.getId());
+  return f;
+}
+
+/** Programa una ejecución única de procesarPendientes dentro de `seg` segundos. */
+function programar_(seg) {
+  var ya = ScriptApp.getProjectTriggers().some(function (t) {
+    return t.getHandlerFunction() === 'procesarPendientes' && !esHorario_(t);
+  });
+  if (!ya) ScriptApp.newTrigger('procesarPendientes').timeBased().after(seg * 1000).create();
+}
+
+function esHorario_(t) {
+  return props_().getProperty('TRIGGER_HORARIO') === t.getUniqueId();
+}
+
+/** Transcribe los audios pendientes y crea el Word de cada uno. */
+function procesarPendientes() {
+  // Borra los disparadores de una sola vez ya usados (deja el horario de respaldo).
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'procesarPendientes' && !esHorario_(t)) ScriptApp.deleteTrigger(t);
+  });
+
+  var todas = props_().getProperties();
+  var inicio = Date.now();
+  Object.keys(todas).forEach(function (k) {
+    if (k.indexOf('pend_') !== 0) return;
+    if (Date.now() - inicio > 4 * 60 * 1000) return; // margen para el límite de 6 min
+    var meta = JSON.parse(todas[k]);
+    try {
+      var audio = DriveApp.getFileById(meta.audioId);
+      var texto = transcribir_(audio.getBlob());
+      var url = crearWord_(meta, texto);
+      marcarIndice_(meta.numero, url, 'Transcrito');
+      props_().deleteProperty(k);
+    } catch (err) {
+      meta.intentos++;
+      meta.ultimoError = String(err && err.message || err).slice(0, 300);
+      if (meta.intentos >= 5) {
+        var u = crearWord_(meta, '[No se pudo transcribir automáticamente: ' + meta.ultimoError +
+          ']\n\nEl audio está guardado en la misma carpeta.');
+        marcarIndice_(meta.numero, u, 'Error de transcripción: ' + meta.ultimoError);
+        props_().deleteProperty(k);
+      } else {
+        props_().setProperty(k, JSON.stringify(meta));
+      }
+    }
+  });
+}
+
+function transcribir_(blob) {
+  var key = props_().getProperty('GEMINI_API_KEY');
+  if (!key) throw new Error('Falta GEMINI_API_KEY en las propiedades del script');
+  var modelo = props_().getProperty('GEMINI_MODEL') || 'gemini-flash-latest';
+  var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + modelo + ':generateContent';
+  var cuerpo = {
+    contents: [{
+      parts: [
+        { text: 'Transcribe literalmente este audio en español. Es una persona mayor contando un recuerdo de su vida. ' +
+                'Respeta sus palabras y expresiones; corrige solo la puntuación. Separa en párrafos cuando cambie de idea. ' +
+                'No resumas, no añadas títulos ni comentarios. Si algo es inaudible escribe [inaudible].' },
+        { inline_data: { mime_type: 'audio/mp3', data: Utilities.base64Encode(blob.getBytes()) } }
+      ]
+    }],
+    generationConfig: { temperature: 0 }
+  };
+  var r = UrlFetchApp.fetch(url, {
+    method: 'post', contentType: 'application/json', payload: JSON.stringify(cuerpo),
+    headers: { 'x-goog-api-key': key }, muteHttpExceptions: true
+  });
+  if (r.getResponseCode() !== 200) throw new Error('Gemini ' + r.getResponseCode() + ': ' + r.getContentText().slice(0, 200));
+  var j = JSON.parse(r.getContentText());
+  var partes = (((j.candidates || [])[0] || {}).content || {}).parts || [];
+  var texto = partes.map(function (p) { return p.text || ''; }).join('').trim();
+  if (!texto) throw new Error('Transcripción vacía');
+  return texto;
+}
+
+function crearWord_(meta, texto) {
+  var carpeta = carpeta_();
+  var doc = DocumentApp.create(meta.base);
+  var body = doc.getBody();
+  body.appendParagraph(meta.titulo).setHeading(DocumentApp.ParagraphHeading.TITLE);
+  var fecha = Utilities.formatDate(new Date(meta.fecha), Session.getScriptTimeZone(), 'dd/MM/yyyy HH:mm');
+  var min = Math.floor(meta.duracion / 60), s = Math.round(meta.duracion % 60);
+  var datos = [];
+  if (meta.edad) datos.push('Edad: ' + meta.edad + ' años');
+  if (meta.anio) datos.push('Año: ' + meta.anio);
+  if (meta.lugar) datos.push('Lugar: ' + meta.lugar);
+  if (meta.etapa) datos.push('Tema: ' + meta.etapa);
+  body.appendParagraph(datos.join('  ·  ')).setItalic(true);
+  if (meta.personas) body.appendParagraph('Personas: ' + meta.personas).setItalic(true);
+  var extra = ['Grabado el ' + fecha, 'Duración: ' + min + ' min ' + s + ' s'];
+  if (meta.continuaDe) extra.push('Continuación del recuerdo nº ' + meta.continuaDe);
+  if (meta.continua) extra.push('La historia continúa en otro recuerdo');
+  body.appendParagraph(extra.join('  ·  ')).setItalic(true);
+  body.appendParagraph('');
+  texto.split(/\n\s*\n|\n/).forEach(function (p) {
+    if (p.trim()) body.appendParagraph(p.trim()).setItalic(false);
+  });
+  var primero = body.getChild(0);
+  if (primero.getType() === DocumentApp.ElementType.PARAGRAPH && !primero.asParagraph().getText()) {
+    body.removeChild(primero);
+  }
+  doc.saveAndClose();
+
+  var url = 'https://www.googleapis.com/drive/v3/files/' + doc.getId() +
+    '/export?mimeType=application%2Fvnd.openxmlformats-officedocument.wordprocessingml.document';
+  var r = UrlFetchApp.fetch(url, { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) throw new Error('Export Word ' + r.getResponseCode());
+  var word = carpeta.createFile(r.getBlob().setName(meta.base + '.docx'));
+  DriveApp.getFileById(doc.getId()).setTrashed(true);
+  return word.getUrl();
+}
+
+/**
+ * Ejecutar UNA vez a mano tras pegar el código: pide los permisos,
+ * crea la carpeta y un disparador horario de respaldo.
+ */
+function instalar() {
+  var f = carpeta_();
+  indice_();
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'procesarPendientes') ScriptApp.deleteTrigger(t);
+  });
+  var t = ScriptApp.newTrigger('procesarPendientes').timeBased().everyHours(1).create();
+  props_().setProperty('TRIGGER_HORARIO', t.getUniqueId());
+  UrlFetchApp.fetch('https://www.google.com', { muteHttpExceptions: true }); // fuerza el permiso de conexión externa
+  Logger.log('Carpeta lista: ' + f.getUrl());
+  Logger.log('Gemini configurado: ' + (props_().getProperty('GEMINI_API_KEY') ? 'sí' : 'NO — añade GEMINI_API_KEY'));
+}

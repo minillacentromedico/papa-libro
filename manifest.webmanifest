@@ -1,0 +1,9 @@
+{
+  "name": "Mi libro de recuerdos",
+  "short_name": "Mi libro",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f6f1e7",
+  "theme_color": "#2f3e46",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
