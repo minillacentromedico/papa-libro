@@ -279,3 +279,14 @@ function instalar() {
   Logger.log('Carpeta lista: ' + f.getUrl());
   Logger.log('Gemini configurado: ' + (props_().getProperty('GEMINI_API_KEY') ? 'sí' : 'NO — añade GEMINI_API_KEY'));
 }
+
+/** Comprobación rápida de la clave y el modelo de Gemini (ejecutar a mano). */
+function probarGemini() {
+  var key = props_().getProperty('GEMINI_API_KEY');
+  var modelo = props_().getProperty('GEMINI_MODEL') || 'gemini-flash-latest';
+  var r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + modelo + ':generateContent', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': key },
+    payload: JSON.stringify({ contents: [{ parts: [{ text: 'Responde solo: OK' }] }] })
+  });
+  Logger.log(modelo + ' → HTTP ' + r.getResponseCode() + ': ' + r.getContentText().slice(0, 300));
+}
