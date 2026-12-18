@@ -11,6 +11,13 @@
 
 var NOMBRE_CARPETA = 'Papa Libro';
 var MAX_BYTES = 30 * 1024 * 1024;
+var USUARIO_ = 'Papa';   // cada usuario (?u= en el enlace) tiene su subcarpeta, numeración e índice
+
+function usar_(u) {
+  u = String(u || '').replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9 _-]/g, '').trim().slice(0, 30);
+  USUARIO_ = u || 'Papa';
+}
+function clave_(k) { return k + '_' + USUARIO_; }
 
 function props_() { return PropertiesService.getScriptProperties(); }
 
@@ -29,6 +36,7 @@ function doPost(e) {
     var d = JSON.parse(e.postData.contents);
     var clave = props_().getProperty('CLAVE');
     if (clave && d.clave !== clave) return json_({ ok: false, error: 'Clave incorrecta' });
+    usar_(d.usuario);
     if (d.tipo === 'foto') return json_(guardarFoto_(d));
     if (d.tipo === 'lista') return json_(listar_());
 
@@ -47,8 +55,8 @@ function doPost(e) {
     if (bytes.length > MAX_BYTES) return json_({ ok: false, error: 'Audio demasiado grande' });
 
     lock.waitLock(20000);
-    var n = Number(props_().getProperty('CONTADOR') || '0') + 1;
-    props_().setProperty('CONTADOR', String(n));
+    var n = Number(props_().getProperty(clave_('CONTADOR')) || '0') + 1;
+    props_().setProperty(clave_('CONTADOR'), String(n));
     lock.releaseLock();
 
     var base = ('00' + n).slice(-3) + ' - ' + titulo.replace(/[\\\/:*?"<>|]/g, '');
@@ -56,7 +64,7 @@ function doPost(e) {
     var mp3 = carpeta.createFile(Utilities.newBlob(bytes, 'audio/mpeg', base + '.mp3'));
 
     var meta = {
-      numero: n, audioId: mp3.getId(), base: base, titulo: titulo, lugar: lugar, edad: edad,
+      usuario: USUARIO_, numero: n, audioId: mp3.getId(), base: base, titulo: titulo, lugar: lugar, edad: edad,
       anio: anio, etapa: etapa, personas: personas, continua: continua, continuaDe: continuaDe,
       duracion: duracion, fecha: new Date().toISOString(), intentos: 0
     };
@@ -92,15 +100,15 @@ var CABECERA = ['Nº', 'Título', 'Edad', 'Año / década', 'Lugar', 'Tema', 'Pe
   'Fecha de grabación', 'Duración (min)', 'Audio', 'Word', 'Estado', 'Fotos'];
 
 function indice_() {
-  var id = props_().getProperty('INDICE_ID');
+  var id = props_().getProperty(clave_('INDICE_ID'));
   if (id) { try { return SpreadsheetApp.openById(id).getSheets()[0]; } catch (e) {} }
-  var ss = SpreadsheetApp.create('Índice del libro');
+  var ss = SpreadsheetApp.create('Índice del libro - ' + USUARIO_);
   DriveApp.getFileById(ss.getId()).moveTo(carpeta_());
   var h = ss.getSheets()[0];
   h.appendRow(CABECERA);
   h.setFrozenRows(1);
   h.getRange(1, 1, 1, CABECERA.length).setFontWeight('bold');
-  props_().setProperty('INDICE_ID', ss.getId());
+  props_().setProperty(clave_('INDICE_ID'), ss.getId());
   return h;
 }
 
@@ -143,12 +151,22 @@ function limpiar_(s, max) {
   return String(s || '').replace(/\s+/g, ' ').trim().slice(0, max);
 }
 
-function carpeta_() {
+function raiz_() {
   var id = props_().getProperty('FOLDER_ID');
   if (id) { try { return DriveApp.getFolderById(id); } catch (e) {} }
   var it = DriveApp.getFoldersByName(NOMBRE_CARPETA);
   var f = it.hasNext() ? it.next() : DriveApp.createFolder(NOMBRE_CARPETA);
   props_().setProperty('FOLDER_ID', f.getId());
+  return f;
+}
+
+/** Subcarpeta del usuario actual dentro de "Papa Libro". */
+function carpeta_() {
+  var id = props_().getProperty(clave_('CARPETA_ID'));
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) {} }
+  var raiz = raiz_(), it = raiz.getFoldersByName(USUARIO_);
+  var f = it.hasNext() ? it.next() : raiz.createFolder(USUARIO_);
+  props_().setProperty(clave_('CARPETA_ID'), f.getId());
   return f;
 }
 
@@ -177,6 +195,7 @@ function procesarPendientes() {
     if (k.indexOf('pend_') !== 0) return;
     if (Date.now() - inicio > 4 * 60 * 1000) return; // margen para el límite de 6 min
     var meta = JSON.parse(todas[k]);
+    usar_(meta.usuario);
     try {
       var audio = DriveApp.getFileById(meta.audioId);
       var texto = transcribir_(audio.getBlob());
@@ -268,8 +287,7 @@ function crearWord_(meta, texto) {
  * crea la carpeta y un disparador horario de respaldo.
  */
 function instalar() {
-  var f = carpeta_();
-  indice_();
+  var f = raiz_();
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (t.getHandlerFunction() === 'procesarPendientes') ScriptApp.deleteTrigger(t);
   });

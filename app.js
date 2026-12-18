@@ -7,8 +7,11 @@
 
   // Clave opcional: llega en el enlace (?k=...) y se recuerda en el móvil.
   var q = new URLSearchParams(location.search);
-  if (q.get('k')) { localStorage.setItem('papalibro_k', q.get('k')); history.replaceState(null, '', location.pathname); }
+  if (q.get('k')) localStorage.setItem('papalibro_k', q.get('k'));
+  if (q.get('k') && !q.get('u')) history.replaceState(null, '', location.pathname);
+  if (q.get('u')) { localStorage.setItem('papalibro_u', q.get('u')); history.replaceState(null, '', location.pathname); }
   var CLAVE = localStorage.getItem('papalibro_k') || '';
+  var USUARIO = localStorage.getItem('papalibro_u') || 'Papa';
 
   // ---------- Navegación ----------
   function ir(id) {
@@ -224,6 +227,7 @@
     fr.readAsDataURL(mp3Blob);
   }
   function post(obj, onProg, onFin) {
+    obj.usuario = USUARIO;
     var x = new XMLHttpRequest();
     x.open('POST', CFG.URL_SERVIDOR);
     x.setRequestHeader('Content-Type', 'text/plain;charset=utf-8');
@@ -313,6 +317,7 @@
     reiniciarGrabador(); ir('p-edad');
   });
 
+  if (USUARIO !== 'Papa') document.querySelector('header').textContent = 'Mi libro de recuerdos · ' + USUARIO;
   if (!CFG.URL_SERVIDOR || CFG.URL_SERVIDOR.indexOf('http') !== 0) {
     var aviso = document.createElement('p'); aviso.className = 'error';
     aviso.textContent = 'Falta configurar la dirección del servidor (config.js).';

@@ -33,7 +33,10 @@ El micrófono no puede ir dentro de Apps Script (su sandbox bloquea `getUserMedi
 
 ### 3. Conectar la página
 1. Pega esa URL en `config.js` (`URL_SERVIDOR`). Si me la pasas, lo hago yo.
-2. Enlace para tu padre: `https://<usuario>.github.io/papa-libro/?k=<CLAVE>`. Solo hay que abrirlo una vez; el móvil recuerda la clave.
+2. Enlaces (se abren una vez; el móvil recuerda clave y usuario):
+   - Papá: `https://minillacentromedico.github.io/papa-libro/?u=Papa&k=<CLAVE>`
+   - Pruebas: `https://minillacentromedico.github.io/papa-libro/?u=Prueba&k=<CLAVE>`
+   Cada usuario tiene su subcarpeta en "Papa Libro", su numeración y su propio "Índice del libro".
 3. En el móvil: menú del navegador → **Añadir a pantalla de inicio** para tener un icono.
 
 ## Uso
