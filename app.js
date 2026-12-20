@@ -155,7 +155,7 @@
     reloj = setInterval(pintarTiempo, 250);
     pedirWake();
     $('mic').className = 'mic grabando'; $('mic').innerHTML = 'Grabando…';
-    $('controles').hidden = false; $('volver-grabar').hidden = true; $('aviso-grabar').hidden = false;
+    $('controles').hidden = false; $('volver-grabar').hidden = true; $('ir-escribir').hidden = true; $('aviso-grabar').hidden = false;
   }
 
   function pausar() {
@@ -184,7 +184,7 @@
 
   function reiniciarGrabador() {
     $('mic').className = 'mic'; $('mic').innerHTML = 'Pulsa<br>para empezar<br>a contar';
-    $('controles').hidden = true; $('volver-grabar').hidden = false; $('pausa').textContent = 'Pausa';
+    $('controles').hidden = true; $('volver-grabar').hidden = false; $('ir-escribir').hidden = false; $('pausa').textContent = 'Pausa';
     segs = 0; pintarTiempo();
   }
 
@@ -216,6 +216,7 @@
           $('progreso').style.width = '100%';
           ultimo = { numero: r.numero, nombre: r.nombre, titulo: d.titulo, fotos: 0 };
           $('hecho-nombre').textContent = 'Recuerdo nº ' + r.numero + ': ' + d.titulo;
+          $('hecho-word').textContent = 'La transcripción en Word aparecerá en unos minutos.';
           $('foto-estado').textContent = '';
           mp3Blob = null;
           ir('p-hecho');
@@ -314,7 +315,7 @@
     $('cap-titulo').textContent = x.titulo;
     $('cap-datos').textContent = ['Recuerdo nº ' + x.numero, x.anio, x.lugar, x.etapa, x.fecha ? 'grabado el ' + x.fecha : ''].filter(Boolean).join(' · ');
     $('cap-audio').hidden = true; $('cap-audio').removeAttribute('src');
-    $('cap-oir').hidden = false; $('cap-oir').disabled = false; $('cap-oir').textContent = '▶ Escuchar';
+    $('cap-oir').hidden = x.estado === 'Escrito'; $('cap-oir').disabled = false; $('cap-oir').textContent = '▶ Escuchar';
     var t = $('cap-texto'); t.innerHTML = '<p class="nota">Cargando el texto…</p>';
     ir('p-capitulo');
     post({ tipo: 'ver', clave: CLAVE, numero: x.numero }, null, function (r) {
@@ -367,6 +368,33 @@
     });
   });
 
+  // Recuerdo escrito o pegado en lugar de grabado
+  var modoTexto = false;
+  $('ir-escribir').addEventListener('click', function () { pintarResumen($('resumen3')); ir('p-escribir'); });
+  function enviarTexto() {
+    var txt = $('texto-escrito').value.trim();
+    if (!txt) { $('texto-escrito').focus(); return; }
+    modoTexto = true;
+    $('err-enviar').textContent = ''; $('reintentar').hidden = true; $('pedir-clave').hidden = true; $('progreso').style.width = '5%';
+    ir('p-enviando');
+    var d = datos();
+    post({ tipo: 'texto', clave: CLAVE, edad: d.edad, anio: d.anio, lugar: d.lugar, etapa: d.etapa, personas: d.personas,
+      titulo: d.titulo, continua: $('continua2').checked, continuaDe: continuaDe, texto: txt },
+      function (p) { $('progreso').style.width = (5 + 85 * p) + '%'; },
+      function (r) {
+        if (r.ok) {
+          $('progreso').style.width = '100%';
+          ultimo = { numero: r.numero, nombre: r.nombre, titulo: d.titulo, fotos: 0 };
+          $('hecho-nombre').textContent = 'Recuerdo nº ' + r.numero + ': ' + d.titulo;
+          $('hecho-word').textContent = 'El Word ya está guardado en el Drive.';
+          $('foto-estado').textContent = '';
+          $('texto-escrito').value = ''; $('continua2').checked = false;
+          ir('p-hecho');
+        } else fallo(r.error);
+      });
+  }
+  $('enviar-texto').addEventListener('click', enviarTexto);
+
   function fallo(msg) {
     var esClave = msg === 'Clave incorrecta';
     $('pedir-clave').hidden = !esClave;
@@ -378,14 +406,14 @@
     $('err-enviar').textContent = 'No se ha podido guardar: ' + (msg || 'error desconocido') + '. La grabación sigue en el teléfono; puedes intentarlo otra vez.';
     $('reintentar').hidden = false;
   }
-  $('enviar').addEventListener('click', enviar);
+  $('enviar').addEventListener('click', function () { modoTexto = false; enviar(); });
   $('reintentar').addEventListener('click', function () {
     if (!$('pedir-clave').hidden) {
       var k = $('clave-manual').value.trim();
       if (!k) { $('clave-manual').focus(); return; }
       CLAVE = k; localStorage.setItem('papalibro_k', k);
     }
-    enviar();
+    if (modoTexto) enviarTexto(); else enviar();
   });
   $('otro').addEventListener('click', function () {
     ['anio', 'lugar', 'etapa', 'titulo'].forEach(function (id) { $(id).value = ''; });

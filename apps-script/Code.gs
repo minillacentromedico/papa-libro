@@ -53,6 +53,26 @@ function doPost(e) {
     var continua = d.continua === true;
     var continuaDe = Number(d.continuaDe) || null;
     var duracion = Number(d.duracion) || 0;
+
+    if (d.tipo === 'texto') {
+      var escrito = String(d.texto || '').replace(/\r/g, '').trim().slice(0, 100000);
+      if (!escrito) return json_({ ok: false, error: 'El texto está vacío' });
+      lock.waitLock(20000);
+      var nt = Number(props_().getProperty(clave_('CONTADOR')) || '0') + 1;
+      props_().setProperty(clave_('CONTADOR'), String(nt));
+      lock.releaseLock();
+      var baseT = ('00' + nt).slice(-3) + ' - ' + titulo.replace(/[\\\/:*?"<>|]/g, '');
+      var metaT = {
+        usuario: USUARIO_, numero: nt, base: baseT, titulo: titulo, lugar: lugar, edad: edad,
+        anio: anio, etapa: etapa, personas: personas, continua: continua, continuaDe: continuaDe,
+        duracion: 0, escrito: true, fecha: new Date().toISOString()
+      };
+      anotarIndice_(metaT, '');
+      var urlT = crearWord_(metaT, escrito);
+      marcarIndice_(nt, urlT, 'Escrito', escrito);
+      return json_({ ok: true, numero: nt, nombre: baseT });
+    }
+
     if (!d.audio) return json_({ ok: false, error: 'No llegó el audio' });
 
     var bytes = Utilities.base64Decode(d.audio);
@@ -173,7 +193,7 @@ function ver_(numero) {
       DriveApp.getFileById(tmp).setTrashed(true);
       var lineas = texto.split('\n'); // quita título y cabecera
       var corte = 0;
-      lineas.forEach(function (l, i) { if (/Grabado el/.test(l)) corte = i + 1; });
+      lineas.forEach(function (l, i) { if (/(Grabado|Escrito) el/.test(l)) corte = i + 1; });
       texto = lineas.slice(corte).join('\n').trim();
       h.getRange(fila, 16).setValue(texto.slice(0, 49000));
     } catch (e) { texto = ''; }
@@ -320,7 +340,7 @@ function crearWord_(meta, texto) {
   if (meta.etapa) datos.push('Tema: ' + meta.etapa);
   body.appendParagraph(datos.join('  ·  ')).setItalic(true);
   if (meta.personas) body.appendParagraph('Personas: ' + meta.personas).setItalic(true);
-  var extra = ['Grabado el ' + fecha, 'Duración: ' + min + ' min ' + s + ' s'];
+  var extra = meta.escrito ? ['Escrito el ' + fecha] : ['Grabado el ' + fecha, 'Duración: ' + min + ' min ' + s + ' s'];
   if (meta.continuaDe) extra.push('Continuación del recuerdo nº ' + meta.continuaDe);
   if (meta.continua) extra.push('La historia continúa en otro recuerdo');
   body.appendParagraph(extra.join('  ·  ')).setItalic(true);

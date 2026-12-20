@@ -63,6 +63,8 @@
   .lista button small { display:block; color:var(--gris); font-size:16px; }
   .texto { margin-top:20px; font-size:22px; line-height:1.55; }
   .texto p { margin:0 0 16px; }
+  textarea { font:inherit; font-size:20px; width:100%; padding:14px; border:2px solid #c9bfae; border-radius:14px; background:#fff; color:var(--tinta); resize:vertical; min-height:260px; }
+  textarea:focus { outline:none; border-color:var(--tinta); }
 </style>
 </head>
 <body>
@@ -162,7 +164,18 @@
     </div>
     <p class="nota" id="aviso-grabar">Habla con calma, como si se lo contaras a tu nieto. No bloquees la pantalla mientras grabas.</p>
     <p class="error" id="err-grabar"></p>
+    <button class="grande sec" id="ir-escribir">✍️ Prefiero escribir o pegar el texto</button>
     <button class="volver" id="volver-grabar" data-sig="p-titulo">← Volver</button>
+  </section>
+
+  <!-- 7b. Escribir o pegar -->
+  <section class="paso" id="p-escribir">
+    <div class="resumen" id="resumen3"></div>
+    <h1 style="margin-top:12px">Escribe o pega aquí el recuerdo</h1>
+    <textarea id="texto-escrito" rows="12" placeholder="Puedes escribirlo o pegarlo desde otro sitio (WhatsApp, un correo, un documento…)"></textarea>
+    <label class="casilla" style="margin-top:12px"><input type="checkbox" id="continua2"> Esta historia no ha terminado: continúa en otro recuerdo</label>
+    <button class="grande" id="enviar-texto">Guardar en el libro</button>
+    <button class="volver" data-sig="p-grabar">← Prefiero grabarlo hablando</button>
   </section>
 
   <!-- 8. Revisar -->
@@ -193,7 +206,7 @@
     <div class="ok">✓</div>
     <h1 style="text-align:center">Recuerdo guardado</h1>
     <p class="nota" style="text-align:center" id="hecho-nombre"></p>
-    <p class="nota" style="text-align:center">La transcripción en Word aparecerá en unos minutos.</p>
+    <p class="nota" style="text-align:center" id="hecho-word">La transcripción en Word aparecerá en unos minutos.</p>
     <p class="nota" style="text-align:center;margin-top:24px">Si quieres, puedes añadir ahora (o más tarde desde la pantalla de inicio):</p>
     <button class="grande sec" id="seguir">🎤 Algo más a esta historia</button>
     <label class="grande sec boton-foto" for="foto">📷 Fotos de este recuerdo</label>
@@ -203,8 +216,8 @@
   </section>
 </main>
 
-<script src="config.js?v=7"></script>
+<script src="config.js?v=8"></script>
 <script src="lib/lame.min.js"></script>
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>
