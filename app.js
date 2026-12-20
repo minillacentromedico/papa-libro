@@ -1,6 +1,14 @@
 (function () {
   'use strict';
   var CFG = window.PAPA_LIBRO || {};
+  // La dirección del servidor puede venir en el enlace (?s=ID de la implementación de Apps Script)
+  // y se guarda en el móvil; así no tiene que estar escrita en el repositorio.
+  (function () {
+    var qs = new URLSearchParams(location.search), sid = qs.get('s');
+    if (sid && /^[\w-]{20,}$/.test(sid)) localStorage.setItem('papalibro_s', sid);
+    var guardado = localStorage.getItem('papalibro_s');
+    if (guardado) CFG.URL_SERVIDOR = 'https://script.google.com/macros/s/' + guardado + '/exec';
+  })();
   var MAX_SEG = (CFG.MAX_MINUTOS || 15) * 60;
   var RATE = 16000, KBPS = 32;
   var $ = function (id) { return document.getElementById(id); };
@@ -8,8 +16,8 @@
   // Clave opcional: llega en el enlace (?k=...) y se recuerda en el móvil.
   var q = new URLSearchParams(location.search);
   if (q.get('k')) localStorage.setItem('papalibro_k', q.get('k'));
-  if (q.get('k') && !q.get('u')) history.replaceState(null, '', location.pathname);
-  if (q.get('u')) { localStorage.setItem('papalibro_u', q.get('u')); history.replaceState(null, '', location.pathname); }
+  if (q.get('u')) localStorage.setItem('papalibro_u', q.get('u'));
+  if (q.get('k') || q.get('u') || q.get('s')) history.replaceState(null, '', location.pathname);
   var CLAVE = localStorage.getItem('papalibro_k') || '';
   var USUARIO = localStorage.getItem('papalibro_u') || 'Papa';
 
@@ -426,7 +434,7 @@
   if (USUARIO !== 'Papa') document.querySelector('header').textContent = 'Mi libro de recuerdos · ' + USUARIO;
   if (!CFG.URL_SERVIDOR || CFG.URL_SERVIDOR.indexOf('http') !== 0) {
     var aviso = document.createElement('p'); aviso.className = 'error';
-    aviso.textContent = 'Falta configurar la dirección del servidor (config.js).';
+    aviso.textContent = 'Abre la app con el enlace completo que te enviaron (falta la dirección del servidor).';
     document.querySelector('main').insertBefore(aviso, document.querySelector('main').children[1]);
   }
 })();
