@@ -61,11 +61,31 @@
   .lista { display:flex; flex-direction:column; gap:10px; }
   .lista button { text-align:left; font-size:20px; padding:16px; background:#fff; border:2px solid #c9bfae; color:var(--tinta); }
   .lista button small { display:block; color:var(--gris); font-size:16px; }
+  .texto { margin-top:20px; font-size:22px; line-height:1.55; }
+  .texto p { margin:0 0 16px; }
 </style>
 </head>
 <body>
 <main>
   <header>Mi libro de recuerdos</header>
+
+  <!-- Mis recuerdos -->
+  <section class="paso" id="p-libro">
+    <h1>Mis recuerdos</h1>
+    <div id="lista-libro" class="lista"><p class="nota">Cargando…</p></div>
+    <button class="volver" data-sig="p-anio">← Volver</button>
+  </section>
+
+  <!-- Un capítulo -->
+  <section class="paso" id="p-capitulo">
+    <button class="volver" data-sig="p-libro" style="margin-top:0">← Todos los recuerdos</button>
+    <h1 id="cap-titulo"></h1>
+    <p class="nota" id="cap-datos" style="margin-top:0"></p>
+    <button class="grande sec" id="cap-oir">▶ Escuchar</button>
+    <audio id="cap-audio" controls hidden></audio>
+    <div id="cap-texto" class="texto"></div>
+    <button class="volver" data-sig="p-libro">← Todos los recuerdos</button>
+  </section>
 
   <!-- Fotos más tarde -->
   <section class="paso" id="p-fotos">
@@ -86,6 +106,7 @@
     <div class="opciones" id="decadas"></div>
     <button class="grande" data-sig="p-lugar">Siguiente</button>
     <button class="grande sec" data-sig="p-lugar" data-vaciar="anio">No lo sé, saltar</button>
+    <button class="grande sec" id="ir-libro">📖 Ver mis recuerdos</button>
     <button class="volver" id="ir-fotos">📷 Añadir fotos a un recuerdo ya grabado</button>
   </section>
 
@@ -182,8 +203,8 @@
   </section>
 </main>
 
-<script src="config.js?v=6"></script>
+<script src="config.js?v=7"></script>
 <script src="lib/lame.min.js"></script>
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>

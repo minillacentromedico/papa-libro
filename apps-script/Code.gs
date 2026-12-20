@@ -41,6 +41,8 @@ function doPost(e) {
     usar_(d.usuario);
     if (d.tipo === 'foto') return json_(guardarFoto_(d));
     if (d.tipo === 'lista') return json_(listar_());
+    if (d.tipo === 'ver') return json_(ver_(d.numero));
+    if (d.tipo === 'oir') return json_(oir_(d.numero));
 
     var titulo = limpiar_(d.titulo, 120) || 'Sin título';
     var lugar = limpiar_(d.lugar, 120);
@@ -99,7 +101,7 @@ function guardarFoto_(d) {
 
 /** Hoja de cálculo "Índice del libro" con una fila por recuerdo, para ordenar el libro. */
 var CABECERA = ['Nº', 'Título', 'Edad', 'Año / década', 'Lugar', 'Tema', 'Personas', 'Continúa en otro', 'Continuación del nº',
-  'Fecha de grabación', 'Duración (min)', 'Audio', 'Word', 'Estado', 'Fotos'];
+  'Fecha de grabación', 'Duración (min)', 'Audio', 'Word', 'Estado', 'Fotos', 'Texto'];
 
 function indice_() {
   var id = props_().getProperty(clave_('INDICE_ID'));
@@ -128,25 +130,82 @@ function filaIndice_(numero) {
   return null;
 }
 
-function marcarIndice_(numero, urlWord, estado) {
+function marcarIndice_(numero, urlWord, estado, texto) {
   var fila = filaIndice_(numero);
   if (!fila) return;
   var h = indice_();
   if (urlWord) h.getRange(fila, 13).setValue(urlWord);
   h.getRange(fila, 14).setValue(estado);
+  if (texto) {
+    if (!h.getRange(1, 16).getValue()) h.getRange(1, 16).setValue('Texto').setFontWeight('bold');
+    h.getRange(fila, 16).setValue(String(texto).slice(0, 49000));
+  }
 }
 
 /** Últimos recuerdos (para añadir fotos más tarde). */
 function listar_() {
   var h = indice_(), n = h.getLastRow();
   if (n < 2) return { ok: true, recuerdos: [] };
-  var filas = h.getRange(2, 1, n - 1, 5).getValues();
+  var filas = h.getRange(2, 1, n - 1, 14).getValues();
   var out = filas.filter(function (f) { return f[0]; }).map(function (f) {
     var num = Number(f[0]), tit = String(f[1]);
-    return { numero: num, titulo: tit, anio: String(f[3]), lugar: String(f[4]),
+    var fecha = f[9] instanceof Date ? Utilities.formatDate(f[9], Session.getScriptTimeZone(), 'dd/MM/yyyy') : '';
+    return { numero: num, titulo: tit, anio: String(f[3]), lugar: String(f[4]), etapa: String(f[5]),
+      fecha: fecha, duracion: Number(f[10]) || 0, estado: String(f[13]),
       nombre: ('00' + num).slice(-3) + ' - ' + tit.replace(/[\\\/:*?"<>|]/g, '') };
-  }).reverse().slice(0, 60);
+  }).reverse().slice(0, 300);
   return { ok: true, recuerdos: out };
+}
+
+/** Texto de un recuerdo: de la hoja (columna Texto) o, si no está, del Word. */
+function ver_(numero) {
+  var fila = filaIndice_(Number(numero));
+  if (!fila) return { ok: false, error: 'No encuentro ese recuerdo' };
+  var h = indice_();
+  var v = h.getRange(fila, 1, 1, 16).getValues()[0];
+  var texto = String(v[15] || '');
+  if (!texto && v[12]) {
+    try { // recupera el texto del Word convirtiéndolo un momento a Google Doc
+      var id = String(v[12]).match(/[-\w]{25,}/)[0];
+      var blob = DriveApp.getFileById(id).getBlob();
+      var tmp = Drive_convertir_(blob);
+      texto = DocumentApp.openById(tmp).getBody().getText();
+      DriveApp.getFileById(tmp).setTrashed(true);
+      var lineas = texto.split('\n'); // quita título y cabecera
+      var corte = 0;
+      lineas.forEach(function (l, i) { if (/Grabado el/.test(l)) corte = i + 1; });
+      texto = lineas.slice(corte).join('\n').trim();
+      h.getRange(fila, 16).setValue(texto.slice(0, 49000));
+    } catch (e) { texto = ''; }
+  }
+  return { ok: true, numero: Number(v[0]), titulo: String(v[1]), anio: String(v[3]), lugar: String(v[4]),
+    etapa: String(v[5]), estado: String(v[13]), texto: texto };
+}
+
+function Drive_convertir_(blob) {
+  var meta = { name: 'tmp-papa-libro', mimeType: 'application/vnd.google-apps.document' };
+  var limite = '-------papalibro';
+  var cuerpo = Utilities.newBlob('--' + limite + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' +
+    JSON.stringify(meta) + '\r\n--' + limite + '\r\nContent-Type: ' + blob.getContentType() + '\r\n\r\n').getBytes()
+    .concat(blob.getBytes()).concat(Utilities.newBlob('\r\n--' + limite + '--').getBytes());
+  var r = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {
+    method: 'post', contentType: 'multipart/related; boundary=' + limite, payload: cuerpo,
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true
+  });
+  return JSON.parse(r.getContentText()).id;
+}
+
+/** Audio de un recuerdo en base64 (para escucharlo en la app). */
+function oir_(numero) {
+  var pref = ('00' + Number(numero)).slice(-3) + ' - ';
+  var it = carpeta_().getFiles();
+  while (it.hasNext()) {
+    var f = it.next();
+    if (f.getName().indexOf(pref) === 0 && /\.mp3$/i.test(f.getName())) {
+      return { ok: true, audio: Utilities.base64Encode(f.getBlob().getBytes()) };
+    }
+  }
+  return { ok: false, error: 'No encuentro el audio' };
 }
 
 function limpiar_(s, max) {
@@ -202,7 +261,7 @@ function procesarPendientes() {
       var audio = DriveApp.getFileById(meta.audioId);
       var texto = transcribir_(audio.getBlob());
       var url = crearWord_(meta, texto);
-      marcarIndice_(meta.numero, url, 'Transcrito');
+      marcarIndice_(meta.numero, url, 'Transcrito', texto);
       props_().deleteProperty(k);
     } catch (err) {
       meta.intentos++;

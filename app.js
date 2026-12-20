@@ -288,6 +288,66 @@
     })(0);
   });
 
+  // Consultar los capítulos ya grabados
+  var capActual = null;
+  $('ir-libro').addEventListener('click', function () {
+    ir('p-libro');
+    var cont = $('lista-libro'); cont.innerHTML = '<p class="nota">Cargando…</p>';
+    post({ tipo: 'lista', clave: CLAVE }, null, function (r) {
+      cont.textContent = '';
+      if (!r.ok) { var e = document.createElement('p'); e.className = 'error'; e.textContent = 'No se pudo cargar: ' + (r.error || 'error'); cont.appendChild(e); return; }
+      if (!r.recuerdos.length) { cont.innerHTML = '<p class="nota">Todavía no hay recuerdos grabados.</p>'; return; }
+      r.recuerdos.slice().reverse().forEach(function (x) {
+        var b = document.createElement('button');
+        b.textContent = x.numero + '. ' + x.titulo;
+        var sm = document.createElement('small');
+        sm.textContent = [x.anio, x.lugar, x.etapa].filter(Boolean).join(' · ');
+        b.appendChild(sm);
+        b.addEventListener('click', function () { abrirCapitulo(x); });
+        cont.appendChild(b);
+      });
+    });
+  });
+
+  function abrirCapitulo(x) {
+    capActual = x;
+    $('cap-titulo').textContent = x.titulo;
+    $('cap-datos').textContent = ['Recuerdo nº ' + x.numero, x.anio, x.lugar, x.etapa, x.fecha ? 'grabado el ' + x.fecha : ''].filter(Boolean).join(' · ');
+    $('cap-audio').hidden = true; $('cap-audio').removeAttribute('src');
+    $('cap-oir').hidden = false; $('cap-oir').disabled = false; $('cap-oir').textContent = '▶ Escuchar';
+    var t = $('cap-texto'); t.innerHTML = '<p class="nota">Cargando el texto…</p>';
+    ir('p-capitulo');
+    post({ tipo: 'ver', clave: CLAVE, numero: x.numero }, null, function (r) {
+      if (capActual !== x) return;
+      t.textContent = '';
+      if (!r.ok) { t.innerHTML = '<p class="error"></p>'; t.firstChild.textContent = r.error || 'No se pudo cargar el texto.'; return; }
+      if (!r.texto) {
+        var n = document.createElement('p'); n.className = 'nota';
+        n.textContent = /Transcribiendo/.test(r.estado) ? 'La transcripción todavía se está preparando. Vuelve en unos minutos.' : 'Este recuerdo no tiene texto.';
+        t.appendChild(n); return;
+      }
+      r.texto.split(/\n+/).forEach(function (par) {
+        if (!par.trim()) return;
+        var p = document.createElement('p'); p.textContent = par.trim(); t.appendChild(p);
+      });
+    });
+  }
+
+  $('cap-oir').addEventListener('click', function () {
+    var x = capActual; if (!x) return;
+    var b = $('cap-oir'); b.disabled = true; b.textContent = 'Cargando el audio…';
+    post({ tipo: 'oir', clave: CLAVE, numero: x.numero }, null, function (r) {
+      if (capActual !== x) return;
+      if (!r.ok) { b.disabled = false; b.textContent = '▶ Escuchar (reintentar)'; return; }
+      var bytes = atob(r.audio), arr = new Uint8Array(bytes.length);
+      for (var i = 0; i < bytes.length; i++) arr[i] = bytes.charCodeAt(i);
+      var a = $('cap-audio');
+      a.src = URL.createObjectURL(new Blob([arr], { type: 'audio/mpeg' }));
+      a.hidden = false; b.hidden = true;
+      a.play().catch(function () {});
+    });
+  });
+
   // Añadir fotos más tarde a un recuerdo ya grabado
   $('ir-fotos').addEventListener('click', function () {
     ir('p-fotos'); fotoEstado('');
