@@ -75,7 +75,7 @@
   <section class="paso" id="p-libro">
     <h1>Mis recuerdos</h1>
     <div id="lista-libro" class="lista"><p class="nota">Cargando…</p></div>
-    <button class="volver" data-sig="p-anio">← Volver</button>
+    <button class="volver" data-sig="p-inicio">← Volver</button>
   </section>
 
   <!-- Un capítulo -->
@@ -94,11 +94,20 @@
     <h1>¿A qué recuerdo quieres añadir fotos?</h1>
     <div id="lista-recuerdos" class="lista"><p class="nota">Cargando…</p></div>
     <p class="nota" id="foto-estado2"></p>
-    <button class="volver" data-sig="p-anio">← Volver</button>
+    <button class="volver" data-sig="p-inicio">← Volver</button>
   </section>
 
   <!-- 2. Año o década -->
-  <section class="paso activo" id="p-anio">
+  <section class="paso activo" id="p-inicio">
+    <h1>¿Cómo quieres contar este recuerdo?</h1>
+    <button class="grande" id="modo-hablar">🎤 Hablando</button>
+    <button class="grande" id="modo-escribir">✍️ Escribiendo o pegando un texto</button>
+    <button class="grande sec" id="ir-libro" style="margin-top:36px">📖 Ver mis recuerdos</button>
+    <button class="volver" id="ir-fotos">📷 Añadir fotos a un recuerdo ya grabado</button>
+  </section>
+
+  <!-- 1. Año -->
+  <section class="paso" id="p-anio">
     <h1>¿En qué año fue, más o menos?</h1>
     <div class="fila">
       <input id="anio" type="text" inputmode="numeric" maxlength="30" placeholder="Ej.: 1965" autocomplete="off">
@@ -108,8 +117,7 @@
     <div class="opciones" id="decadas"></div>
     <button class="grande" data-sig="p-lugar">Siguiente</button>
     <button class="grande sec" data-sig="p-lugar" data-vaciar="anio">No lo sé, saltar</button>
-    <button class="grande sec" id="ir-libro">📖 Ver mis recuerdos</button>
-    <button class="volver" id="ir-fotos">📷 Añadir fotos a un recuerdo ya grabado</button>
+    <button class="volver" data-sig="p-inicio">← Volver</button>
   </section>
 
   <!-- 3. Lugar -->
@@ -148,7 +156,7 @@
       <input id="titulo" type="text" placeholder="Por ejemplo: La primera bicicleta" autocomplete="off" autocapitalize="sentences">
       <button class="dictar" data-para="titulo" aria-label="Dictar">🎤</button>
     </div>
-    <button class="grande" data-sig="p-grabar" data-req="titulo">Siguiente</button>
+    <button class="grande" id="titulo-sig">Siguiente</button>
     <button class="volver" data-sig="p-etapa">← Volver</button>
   </section>
 
@@ -164,7 +172,6 @@
     </div>
     <p class="nota" id="aviso-grabar">Habla con calma, como si se lo contaras a tu nieto. No bloquees la pantalla mientras grabas.</p>
     <p class="error" id="err-grabar"></p>
-    <button class="grande sec" id="ir-escribir">✍️ Prefiero escribir o pegar el texto</button>
     <button class="volver" id="volver-grabar" data-sig="p-titulo">← Volver</button>
   </section>
 
@@ -175,7 +182,7 @@
     <textarea id="texto-escrito" rows="12" placeholder="Puedes escribirlo o pegarlo desde otro sitio (WhatsApp, un correo, un documento…)"></textarea>
     <label class="casilla" style="margin-top:12px"><input type="checkbox" id="continua2"> Esta historia no ha terminado: continúa en otro recuerdo</label>
     <button class="grande" id="enviar-texto">Guardar en el libro</button>
-    <button class="volver" data-sig="p-grabar">← Prefiero grabarlo hablando</button>
+    <button class="volver" data-sig="p-titulo">← Volver</button>
   </section>
 
   <!-- 8. Revisar -->
@@ -216,8 +223,8 @@
   </section>
 </main>
 
-<script src="config.js?v=9"></script>
+<script src="config.js?v=10"></script>
 <script src="lib/lame.min.js"></script>
-<script src="app.js?v=9"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>

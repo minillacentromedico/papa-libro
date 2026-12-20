@@ -163,7 +163,7 @@
     reloj = setInterval(pintarTiempo, 250);
     pedirWake();
     $('mic').className = 'mic grabando'; $('mic').innerHTML = 'Grabando…';
-    $('controles').hidden = false; $('volver-grabar').hidden = true; $('ir-escribir').hidden = true; $('aviso-grabar').hidden = false;
+    $('controles').hidden = false; $('volver-grabar').hidden = true; $('aviso-grabar').hidden = false;
   }
 
   function pausar() {
@@ -192,7 +192,7 @@
 
   function reiniciarGrabador() {
     $('mic').className = 'mic'; $('mic').innerHTML = 'Pulsa<br>para empezar<br>a contar';
-    $('controles').hidden = true; $('volver-grabar').hidden = false; $('ir-escribir').hidden = false; $('pausa').textContent = 'Pausa';
+    $('controles').hidden = true; $('volver-grabar').hidden = false; $('pausa').textContent = 'Pausa';
     segs = 0; pintarTiempo();
   }
 
@@ -260,7 +260,7 @@
     var base = ultimo.titulo.replace(/ \(continuación.*\)$/, '');
     $('titulo').value = base + ' (continuación)';
     $('continua').checked = false;
-    reiniciarGrabador(); ir('p-grabar');
+    reiniciarGrabador(); irAContar();
   });
 
   // Fotos opcionales (en Android el selector incluye Google Fotos). Se reducen en el móvil.
@@ -378,7 +378,18 @@
 
   // Recuerdo escrito o pegado en lugar de grabado
   var modoTexto = false;
-  $('ir-escribir').addEventListener('click', function () { pintarResumen($('resumen3')); ir('p-escribir'); });
+  // Al empezar se elige cómo contar el recuerdo
+  var modo = 'hablar';
+  $('modo-hablar').addEventListener('click', function () { modo = 'hablar'; ir('p-anio'); });
+  $('modo-escribir').addEventListener('click', function () { modo = 'escribir'; ir('p-anio'); });
+  function irAContar() {
+    if (modo === 'escribir') { pintarResumen($('resumen3')); ir('p-escribir'); }
+    else ir('p-grabar');
+  }
+  $('titulo-sig').addEventListener('click', function () {
+    if (!$('titulo').value.trim()) { $('titulo').focus(); return; }
+    irAContar();
+  });
   function enviarTexto() {
     var txt = $('texto-escrito').value.trim();
     if (!txt) { $('texto-escrito').focus(); return; }
@@ -428,7 +439,7 @@
     marcarDecada(null);
     document.querySelectorAll('#etapas button').forEach(function (x) { x.classList.remove('sel'); });
     $('continua').checked = false; continuaDe = null; ultimo = null;
-    reiniciarGrabador(); ir('p-anio');
+    reiniciarGrabador(); ir('p-inicio');
   });
 
   if (USUARIO !== 'Papa') document.querySelector('header').textContent = 'Mi libro de recuerdos · ' + USUARIO;
